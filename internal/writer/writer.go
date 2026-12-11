@@ -16,6 +16,7 @@ import (
 )
 
 type Writer struct {
+	quiet         bool
 	dataDir       string
 	flushInterval time.Duration
 	bufferSize    int
@@ -73,6 +74,10 @@ func (w *Writer) OnError(fn func(error)) {
 // directories older than d. Zero (the default) disables it: data
 // accumulates indefinitely unless this is called with a positive duration.
 // Must be called before Start for the background ticker to pick it up.
+// SetQuiet stops logging one line per successful flush; failures still log.
+// Call before Start.
+func (w *Writer) SetQuiet(q bool) { w.quiet = q }
+
 func (w *Writer) SetRetention(d time.Duration) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -172,8 +177,10 @@ func (w *Writer) Flush() error {
 			log.Printf("flush: %s FAILED (%d record(s) requeued): %v", signal, n, err)
 			return
 		}
-		log.Printf("flush: %s wrote %d record(s) to %s (%s)",
-			signal, n, path, time.Since(started).Round(time.Millisecond))
+		if !w.quiet {
+			log.Printf("flush: %s wrote %d record(s) to %s (%s)",
+				signal, n, path, time.Since(started).Round(time.Millisecond))
+		}
 	}
 
 	if len(traces) > 0 {
