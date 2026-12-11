@@ -123,3 +123,46 @@ func TestSharedTokenStillNeedsTenant(t *testing.T) {
 	}
 }
 
+// TestEveryToolRefusesForeignTenant walks the live tool list, so a tool added
+// later is covered without editing this test: a key bound to acme must not
+// reach globex through any of them.
+func TestEveryToolRefusesForeignTenant(t *testing.T) {
+	s := newHTTPSession(t, "acme-key")
+	tools, err := s.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, tool := range tools.Tools {
+		if noTenantTools[tool.Name] {
+			continue
+		}
+		checked++
+		body, isErr := call(t, s, tool.Name, map[string]any{"tenant": "globex"})
+		if !isErr || !strings.Contains(body, "not allowed") {
+			t.Errorf("%s on foreign tenant: err=%v body=%s", tool.Name, isErr, body)
+		}
+	}
+	if checked < 10 {
+		t.Fatalf("only %d tenant tools checked; tool list looks wrong", checked)
+	}
+}
+
+func TestListTenantsShowsOnlyKeyTenants(t *testing.T) {
+	body, isErr := call(t, newHTTPSession(t, "acme-key"), "list_tenants", map[string]any{})
+	if isErr || !strings.Contains(body, "acme") || strings.Contains(body, "globex") {
+		t.Errorf("key list_tenants: err=%v body=%s", isErr, body)
+	}
+	body, isErr = call(t, newHTTPSession(t, "shared"), "list_tenants", map[string]any{})
+	if isErr || !strings.Contains(body, "globex") {
+		t.Errorf("shared list_tenants: err=%v body=%s", isErr, body)
+	}
+}
+
+func TestSQLQueryKeyDefaultsToOwnTenant(t *testing.T) {
+	s := newHTTPSession(t, "acme-key")
+	body, isErr := call(t, s, "sql_query", map[string]any{"sql": "SELECT count(*) AS n FROM spans"})
+	if isErr || !strings.Contains(body, `"n":1`) {
+		t.Errorf("sql_query own tenant: err=%v body=%s", isErr, body)
+	}
+}

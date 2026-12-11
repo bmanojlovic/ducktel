@@ -291,6 +291,10 @@ func (h *Handlers) handleSlowRequests(w http.ResponseWriter, r *http.Request) {
 // same scope and slow range, the same SpanComparison body.
 func (h *Handlers) handleCompareSpans(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	tn, ok := tenant(w, r)
+	if !ok {
+		return
+	}
 
 	filters, ok := queryFilters(w, r)
 	if !ok {
@@ -302,7 +306,7 @@ func (h *Handlers) handleCompareSpans(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cmp, err := h.core.CompareSpans(q.Get("tenant"), telemetry.CompareOpts{
+	cmp, err := h.core.CompareSpans(tn, telemetry.CompareOpts{
 		ServiceName: q.Get("service_name"),
 		SpanName:    q.Get("span_name"),
 		SpanKind:    q.Get("span_kind"),

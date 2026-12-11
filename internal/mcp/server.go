@@ -90,6 +90,7 @@ func (s *Server) SetFeedback(svc *feedback.Service) {
 
 // Register adds the tools to an MCP server.
 func (s *Server) Register(srv *sdkmcp.Server) {
+	srv.AddReceivingMiddleware(s.keyGuard)
 	sdkmcp.AddTool(srv, &sdkmcp.Tool{
 		Name: "list_tenants",
 		Description: "List the tenant ids that have stored telemetry. Takes no arguments and " +
@@ -257,6 +258,10 @@ func (s *Server) Register(srv *sdkmcp.Server) {
 type listTenantsArgs struct{}
 
 func (s *Server) listTenants(ctx context.Context, req *sdkmcp.CallToolRequest, args listTenantsArgs) (*sdkmcp.CallToolResult, any, error) {
+	// A key bound to specific tenants sees exactly those, never the others.
+	if rows, ok := telemetry.KeyTenants(s.caller(req)); ok {
+		return rowsResult(rows, []string{"tenant"})
+	}
 	rows, cols, err := s.core.ListTenants()
 	if err != nil {
 		return errResult(err.Error())
