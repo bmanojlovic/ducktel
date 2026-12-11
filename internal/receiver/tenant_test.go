@@ -222,3 +222,23 @@ func TestSharedTokenSenderLoggedOnce(t *testing.T) {
 		t.Errorf("line does not name the sender: %s", buf.String())
 	}
 }
+
+// --quiet drops the per-batch "accepted" line but keeps the once-only reports.
+func TestQuietDropsPerBatchLines(t *testing.T) {
+	var buf strings.Builder
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	r, cons := newKeyedReceiver(t)
+	r.SetQuiet(true)
+	post(t, r, "/v1/traces", "bla-key", traceBody(""))
+	post(t, r, "/v1/traces", "shared", traceBody("acme"))
+	if len(cons.spans) != 2 {
+		t.Fatalf("stored %d span(s), want 2", len(cons.spans))
+	}
+	if strings.Contains(buf.String(), "accepted") {
+		t.Errorf("quiet receiver logged a batch: %s", buf.String())
+	}
+	if !strings.Contains(buf.String(), "shared token used by") {
+		t.Errorf("quiet receiver dropped the shared-token report: %s", buf.String())
+	}
+}

@@ -31,6 +31,7 @@ func serveCmd() *cobra.Command {
 		token         string
 		flushToken    string
 		keysFile      string
+		quiet         bool
 	)
 
 	cmd := &cobra.Command{
@@ -115,6 +116,7 @@ token would cross an untrusted network.`,
 			defer release()
 
 			w := writer.New(dataDir, flushInterval, bufferSize)
+			w.SetQuiet(quiet)
 			w.OnError(func(err error) {
 				log.Printf("writer error: %v", err)
 			})
@@ -140,6 +142,7 @@ token would cross an untrusted network.`,
 			if store != nil {
 				r.SetKeys(store)
 			}
+			r.SetQuiet(quiet)
 
 			sigCh := make(chan os.Signal, 1)
 			// SIGHUP requests an immediate flush without shutting down, so
@@ -191,6 +194,7 @@ token would cross an untrusted network.`,
 	cmd.Flags().StringVar(&retention, "retention", "", "Delete date partitions older than this window (e.g. 720h or 30d); empty keeps data forever")
 	cmd.Flags().StringVar(&token, "auth-token", "", "Require this bearer token on OTLP endpoints (env: DUCKTEL_AUTH_TOKEN)")
 	cmd.Flags().StringVar(&keysFile, "keys-file", "", keysFileHelp)
+	cmd.Flags().BoolVar(&quiet, "quiet", false, "Do not log every accepted batch and every successful flush (errors, startup, compaction and retention still log)")
 	cmd.Flags().StringVar(&flushToken, "flush-token", "", "Require this bearer token on POST /flush (env: DUCKTEL_FLUSH_TOKEN, or DUCKTEL_MCP_TOKEN)")
 
 	return cmd

@@ -69,10 +69,16 @@ type Receiver struct {
 	// shared-token senders were already logged, so each is reported once,
 	// not per batch.
 	overwrites sync.Map
+	// quiet drops the per-batch "accepted" lines; errors and the once-only
+	// reports above still log.
+	quiet bool
 }
 
 // SetKeys enables per-client keys. Call before Start.
 func (r *Receiver) SetKeys(s *keys.Store) { r.keys = s }
+
+// SetQuiet stops logging one line per accepted batch. Call before Start.
+func (r *Receiver) SetQuiet(q bool) { r.quiet = q }
 
 // New creates a receiver bound to host:port. Pass an empty host to listen on
 // all interfaces; the serve command passes "localhost" by default so a local
@@ -189,8 +195,10 @@ func (r *Receiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 	spans := convertSpans(exportReq)
 	if len(spans) > 0 {
 		r.consumer.Add(spans)
-		log.Printf("ingest: traces accepted %d span(s) in %s key=%s",
-			len(spans), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		if !r.quiet {
+			log.Printf("ingest: traces accepted %d span(s) in %s key=%s",
+				len(spans), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -267,8 +275,10 @@ func (r *Receiver) handleLogs(w http.ResponseWriter, req *http.Request) {
 	records := convertLogs(exportReq)
 	if len(records) > 0 {
 		r.consumer.AddLogs(records)
-		log.Printf("ingest: logs accepted %d record(s) in %s key=%s",
-			len(records), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		if !r.quiet {
+			log.Printf("ingest: logs accepted %d record(s) in %s key=%s",
+				len(records), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -336,8 +346,10 @@ func (r *Receiver) handleMetrics(w http.ResponseWriter, req *http.Request) {
 	points := convertMetrics(exportReq)
 	if len(points) > 0 {
 		r.consumer.AddMetrics(points)
-		log.Printf("ingest: metrics accepted %d point(s) in %s key=%s",
-			len(points), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		if !r.quiet {
+			log.Printf("ingest: metrics accepted %d point(s) in %s key=%s",
+				len(points), time.Since(started).Round(time.Millisecond), httpauth.PrincipalFrom(req.Context()).Name)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
