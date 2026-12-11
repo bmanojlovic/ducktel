@@ -531,6 +531,7 @@ func TestKeyBoundToOneTenant(t *testing.T) {
 		"/api/traces?tenant=globex", "/api/traces/trace-globex-1?tenant=globex",
 		"/api/logs?tenant=globex", "/api/metrics?tenant=globex&metric_name=cpu.util&aggregation=avg",
 		"/api/services?tenant=globex", "/api/metric-names?tenant=globex",
+		"/api/compare?tenant=globex", "/api/slow?tenant=globex", "/api/traces/trace-globex-1/summary?tenant=globex",
 	} {
 		if rec := doReq(t, mux, "GET", path, "acme-key"); rec.Code != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", path, rec.Code)
